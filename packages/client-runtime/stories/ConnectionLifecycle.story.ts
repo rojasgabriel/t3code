@@ -666,6 +666,38 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     },
   );
 
+  it.effect("names routes without reconnecting and keeps the names over a restart", () => {
+    const box = Story.Host.define("env-route-names", {
+      label: "Named Routes",
+      httpBaseUrl: "https://names-1.example.test",
+      aliasOrigins: ["https://names-2.example.test"],
+    });
+    const first = `bearer:${box.environmentId}:first`;
+    const second = `bearer:${box.environmentId}:second`;
+
+    return Story.make({ name: "route-names", hosts: [box] })(
+      Story.Client.registerBearer(box, { connectionId: first, bearerToken: "tok-1" }),
+      Story.Client.registerBearer(box, {
+        connectionId: second,
+        httpBaseUrl: "https://names-2.example.test",
+        bearerToken: "tok-2",
+      }),
+      Story.Client.awaitConnected(box),
+      Connection.remember(box),
+      Connection.renameRoute(box, first, "Home"),
+      Connection.renameRoute(box, second, "Lab"),
+      Story.settle(2),
+      Connection.expectTransport(box, { socketCountUnchanged: true }),
+      Connection.expectEntry(box, { routeNames: ["Lab", "Home"] }),
+      Connection.reverseRoutes(box),
+      Connection.expectEntry(box, { routeNames: ["Home", "Lab"] }),
+      Connection.renameRoute(box, second, ""),
+      Connection.expectEntry(box, { routeNames: ["Home", undefined] }),
+      Story.Client.restart(),
+      Connection.expectEntry(box, { routeNames: ["Home", undefined] }),
+    );
+  });
+
   it.effect(
     "rotates platform-managed bearer tokens live without dropping WS and rolls back failed storage writes",
     () => {

@@ -8,6 +8,7 @@ import {
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
+  defaultRouteLabelText,
   isLearned,
   isPairedOverConnect,
   isRelayLearnedRoute,
@@ -56,6 +57,7 @@ import {
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
+import { prompt } from "../../ui/uikit.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { ActionRow, ConfirmRow, Note, TextBlock } from "./controls.tsx";
 import { checkEnvironmentUpdate } from "./environmentUpdate.ts";
@@ -128,6 +130,22 @@ export function RoutesSection(props: { readonly environmentId: EnvironmentId }) 
       routeId: connectionRouteId(route.target),
     });
 
+  const rename = async (route: ConnectionRoute) => {
+    const name = await prompt({
+      title: m(msg("Rename route")),
+      message: m(msg("Only this device shows the name. Leave it empty to use the default.")),
+      placeholder: defaultRouteLabelText(route, m),
+      initialValue: route.name ?? "",
+      confirmText: m(msg("Save")),
+    });
+    if (name === undefined) return;
+    await runAtomCommand(appAtomRegistry, environmentCatalog.renameRoute, {
+      environmentId: props.environmentId,
+      routeId: connectionRouteId(route.target),
+      name,
+    });
+  };
+
   const arrow = (name: string, enabled: boolean, onPress: () => void) => (
     <Pressable onPress={enabled ? onPress : () => undefined} layout={{ padding: 6 }}>
       <Icon name={name} size={15} color={enabled ? theme.muted : theme.tertiary} />
@@ -179,6 +197,7 @@ export function RoutesSection(props: { readonly environmentId: EnvironmentId }) 
                     </Text>
                   </Pressable>
                 ) : null}
+                {arrow("pencil", true, () => void rename(route))}
                 {arrow("chevron.up", index > 0, () => move(index, index - 1))}
                 {arrow("chevron.down", index < routes.length - 1, () => move(index, index + 1))}
                 {canRemoveRoute(routes, route) ? (

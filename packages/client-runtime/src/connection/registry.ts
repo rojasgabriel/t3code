@@ -58,7 +58,9 @@ import {
   routesAfterRemoving,
   routesAfterSignOut,
   routesWithLabel,
+  routeNameKey,
   upsertRoute,
+  withRouteName,
   type ReportedEndpoint,
 } from "./routes.ts";
 
@@ -167,6 +169,17 @@ export class EnvironmentRegistry extends Context.Service<
       | PlatformEnvironmentRemovalError
       | ConnectionBlockedError
     >;
+    /** Names a route on this device, without reconnecting. An empty name restores the default. */
+    readonly renameRoute: (
+      environmentId: EnvironmentId,
+      routeId: string,
+      name: string,
+    ) => Effect.Effect<
+      void,
+      | Persistence.ConnectionPersistenceError
+      | EnvironmentNotRegisteredError
+      | PlatformEnvironmentRemovalError
+    >;
     /** Applies the name a connected server reports for itself, without reconnecting. */
     readonly followServerLabel: (
       environmentId: EnvironmentId,
@@ -262,6 +275,7 @@ export const make = Effect.gen(function* () {
   const disabledEnvironmentIds = new Set(yield* storage.listDisabled);
   const initialPinnedEnvironmentIds = new Set(yield* storage.listPinned);
   const initialLastConnectedRoutes = yield* storage.listLastConnectedRoutes;
+  const initialRouteNames = yield* storage.listRouteNames;
   const loadRoute = Effect.fn("EnvironmentRegistry.loadRoute")(function* (
     target: ConnectionTarget,
   ) {
@@ -299,6 +313,9 @@ export const make = Effect.gen(function* () {
               profile: first.profile,
               enabled: !disabledEnvironmentIds.has(environmentId),
               ...(initialPinnedEnvironmentIds.has(environmentId) ? { pinned: true } : {}),
+              ...(initialRouteNames.has(environmentId)
+                ? { routeNames: initialRouteNames.get(environmentId)! }
+                : {}),
             },
             routes,
           ),
@@ -1212,6 +1229,39 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  const renameRoute = Effect.fn("EnvironmentRegistry.renameRoute")(function* (
+    environmentId: EnvironmentId,
+    routeId: string,
+    name: string,
+  ) {
+    yield* withLeaseLock(
+      environmentId,
+      Effect.gen(function* () {
+        const entry = yield* userEntry(environmentId);
+        const route = connectionRoutes(entry).find(
+          (candidate) => connectionRouteId(candidate.target) === routeId,
+        );
+        if (route === undefined) return;
+        const names = withRouteName(entry.routeNames, routeNameKey(route), name);
+        if (names === null) return;
+        yield* registrations.setRouteNames(environmentId, names);
+        const { routeNames: _previousNames, ...rest } = entry;
+        const next: ConnectionCatalogEntry =
+          Object.keys(names).length === 0 ? rest : { ...rest, routeNames: names };
+        // The live service keeps running: only a name changed.
+        const lease = (yield* SubscriptionRef.get(serviceScopes)).get(environmentId);
+        if (lease !== undefined) {
+          yield* SubscriptionRef.update(serviceScopes, (current) =>
+            new Map(current).set(environmentId, { ...lease, entry: next }),
+          );
+        }
+        yield* SubscriptionRef.update(entries, (current) =>
+          new Map(current).set(environmentId, next),
+        );
+      }).pipe(Effect.uninterruptible),
+    );
+  });
+
   const followServerLabel = Effect.fn("EnvironmentRegistry.followServerLabel")(function* (
     environmentId: EnvironmentId,
     reported: string,
@@ -1464,6 +1514,7 @@ export const make = Effect.gen(function* () {
     remove,
     removeRoute,
     reorderRoutes,
+    renameRoute,
     followServerLabel,
     removeRelayEnvironments,
     retryNow,

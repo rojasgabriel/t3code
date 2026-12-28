@@ -7,6 +7,8 @@ import {
   setConnectionEnabledInCatalog,
   setConnectionPinnedInCatalog,
   setLastConnectedRouteInCatalog,
+  routeNamesFromCatalog,
+  setRouteNamesInCatalog,
   setRoutesInCatalog,
   removeCatalogValue,
   replaceCatalogValue,
@@ -73,6 +75,10 @@ export const layer = Layer.effectContext(
         Effect.map((document) => document.pinnedEnvironmentIds),
         Effect.mapError((error) => targetPersistenceError("list-pinned-targets", error)),
       ),
+      listRouteNames: catalog.read.pipe(
+        Effect.map(routeNamesFromCatalog),
+        Effect.mapError((error) => targetPersistenceError("list-targets", error)),
+      ),
       listLastConnectedRoutes: catalog.read.pipe(
         Effect.map(lastConnectedRoutesFromCatalog),
         Effect.mapError((error) => targetPersistenceError("list-targets", error)),
@@ -116,6 +122,14 @@ export const layer = Layer.effectContext(
             .update((document) => setConnectionPinnedInCatalog(document, environmentId, pinned))
             .pipe(
               Effect.mapError((error) => targetPersistenceError("set-connection-pinned", error)),
+            ),
+      ),
+      setRouteNames: Effect.fn("Persistence.ConnectionRegistrationStore.setRouteNames")(
+        (environmentId, names) =>
+          catalog
+            .update((document) => setRouteNamesInCatalog(document, environmentId, names))
+            .pipe(
+              Effect.mapError((error) => targetPersistenceError("set-connection-routes", error)),
             ),
       ),
       setLastConnectedRoute: Effect.fn(

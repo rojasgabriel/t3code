@@ -15,16 +15,19 @@ import {
   connectionRouteId,
   connectionRouteKind,
   connectionRouteLabelText,
+  connectionRoutes,
   credentialConnectionId,
   insertRoute,
   entryWithRoutes,
   mergeLearnedRoutes,
   isDirectUploadConnection,
   routeKeepsItsHost,
+  routeNameKey,
   routesAfterRemoving,
   sendsTokenInClear,
   upsertRoute,
   usableRoutes,
+  withRouteName,
 } from "./routes.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
@@ -175,6 +178,42 @@ describe("learned routes", () => {
       allowInsecure: true,
     });
     expect(ids(moved)).toEqual([`learned:${ENVIRONMENT_ID}:http://10.0.0.42:3773`, "relay"]);
+  });
+
+  it("keeps a found route's name while its network is away", () => {
+    const learn = (entry: ConnectionCatalogEntry, httpBaseUrl: string) =>
+      entryWithRoutes(
+        entry,
+        mergeLearnedRoutes({
+          entry,
+          activeRoute: RELAY,
+          reported: [{ httpBaseUrl }],
+          allowInsecure: true,
+        })!,
+      );
+    const labels = (entry: ConnectionCatalogEntry) =>
+      connectionRoutes(entry).map((route) => connectionRouteLabelText(route));
+
+    const home = learn(relayOnly, "http://192.168.1.10:3773/");
+    const named = {
+      ...home,
+      routeNames: withRouteName(undefined, routeNameKey(connectionRoutes(home)[0]!), " Home ")!,
+    };
+    expect(labels(named)).toEqual(["Home", "T3 Connect"]);
+    const away = learn(named, "http://10.0.0.42:3773/");
+    expect(labels(away)).toEqual(["LAN", "T3 Connect"]);
+    expect(labels(learn(away, "http://192.168.1.10:3773/"))).toEqual(["Home", "T3 Connect"]);
+  });
+
+  it("goes back to the default name when the name is cleared", () => {
+    const key = routeNameKey(LAN);
+    const names = withRouteName(undefined, key, "Lab")!;
+    expect(withRouteName(names, key, "Lab")).toBeNull();
+    expect(withRouteName(names, key, "  ")).toEqual({});
+    expect(withRouteName(undefined, key, "")).toBeNull();
+    // An alternate route saved from a named one must not hold on to the old name.
+    const entry = entryWithRoutes({ ...relayOnly }, [RELAY, { ...LAN, name: "Lab" }]);
+    expect(connectionRoutes(entry).map((route) => route.name)).toEqual([undefined, undefined]);
   });
 
   it("leaves user routes alone and does not learn an address already saved", () => {

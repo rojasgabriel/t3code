@@ -12,6 +12,7 @@ import {
   connectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
+  defaultRouteLabelText,
   isLearned,
   isPairedOverConnect,
   isRelayLearnedRoute,
@@ -74,6 +75,7 @@ export function EnvironmentRoutesSection({
     useAtomValue(environmentPresentations.presentationAtom(environmentId))?.refusedRouteIds ?? [];
   const reorder = useAtomCommand(environmentCatalog.reorderRoutes, "route reorder");
   const removeRoute = useAtomCommand(environmentCatalog.removeRoute, "route removal");
+  const renameRoute = useAtomCommand(environmentCatalog.renameRoute, "route rename");
   const pairDirectly = useAtomCommand(pairRouteDirectly, "direct pairing");
   const [pairingRouteId, setPairingRouteId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -139,6 +141,16 @@ export function EnvironmentRoutesSection({
       errorDisplayMessage(squashAtomCommandFailure(result), messages) ?? undefined,
     );
   };
+  const promptRename = (route: ConnectionRoute) =>
+    void Dialog.prompt({
+      title: gt`Rename route`,
+      message: gt`Only this device shows the name. Leave it empty to use the default.`,
+      placeholder: defaultRouteLabelText(route, messages),
+      initialValue: route.name ?? "",
+      confirmText: gt`Save`,
+      onConfirm: (name) =>
+        void renameRoute({ environmentId, routeId: connectionRouteId(route.target), name }),
+    });
   const confirmRemove = (route: ConnectionRoute) =>
     Dialog.alert(
       gt`Remove ${{ route: connectionRouteLabelText(route, messages) }}?`,
@@ -161,13 +173,11 @@ export function EnvironmentRoutesSection({
     <SettingsSection
       title={gt`Routes`}
       trailing={
-        routes.length > 1 ? (
-          <Button
-            label={editing ? gt`Done` : gt`Edit`}
-            tone="text"
-            onPress={() => setEditing((value) => !value)}
-          />
-        ) : undefined
+        <Button
+          label={editing ? gt`Done` : gt`Edit`}
+          tone="text"
+          onPress={() => setEditing((value) => !value)}
+        />
       }
     >
       <SessionPermissions
@@ -210,6 +220,7 @@ export function EnvironmentRoutesSection({
               if (!cancelled) move(index, dropIndex(index, translation));
             }}
             onStep={(direction) => move(index, direction === "up" ? index - 1 : index + 1)}
+            onRename={() => promptRename(route)}
             onRemove={canRemoveRoute(routes, route) ? () => confirmRemove(route) : undefined}
             pairingRouteId={pairingRouteId}
             onPairDirectly={
@@ -239,6 +250,7 @@ function RouteRow(props: {
   readonly onDragMove: (translation: number) => void;
   readonly onDragEnd: (translation: number, cancelled: boolean) => void;
   readonly onStep: (direction: "up" | "down") => void;
+  readonly onRename: () => void;
   readonly onRemove: (() => void) | undefined;
   readonly pairingRouteId: string | null;
   readonly onPairDirectly: (() => void) | undefined;
@@ -361,6 +373,22 @@ function RouteRow(props: {
             onPress={props.onPairDirectly}
           />
         </View>
+      ) : null}
+      {props.editing ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Rename ${{ route: label }} route`}
+          hitSlop={8}
+          onPress={props.onRename}
+          className="active:opacity-70"
+        >
+          <SymbolView
+            name="pencil"
+            size={REMOVE_SIZE}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+          />
+        </Pressable>
       ) : null}
       {props.editing ? (
         <SettingsDragHandle

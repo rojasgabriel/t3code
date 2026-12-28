@@ -30,7 +30,7 @@ import {
   pendingRouteOrder,
   signsInThroughConnect,
 } from "@t3tools/client-runtime/connection";
-import { GripVerticalIcon, PlusIcon, XIcon } from "lucide-react";
+import { GripVerticalIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -49,6 +49,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { RenameRouteDialog } from "./RenameRouteDialog";
 
 export function EnvironmentRoutesList({
   environment,
@@ -76,6 +77,8 @@ export function EnvironmentRoutesList({
       : null;
   const reorder = useAtomCommand(environmentCatalog.reorderRoutes, "Reorder routes");
   const removeRoute = useAtomCommand(environmentCatalog.removeRoute, "Remove route");
+  const renameRoute = useAtomCommand(environmentCatalog.renameRoute, "Rename route");
+  const [renaming, setRenaming] = useState<ConnectionRoute | null>(null);
   const pairDirectly = useAtomCommand(pairRouteDirectly, "Pair directly");
   const [pairingRouteId, setPairingRouteId] = useState<string | null>(null);
   // A code is minted over the live session, on a host that can bind it to this device.
@@ -152,6 +155,7 @@ ${{ address }}`,
                 inUse={connectionRouteId(route.target) === activeRouteId}
                 refused={environment.refusedRouteIds.includes(connectionRouteId(route.target))}
                 removable={canRemoveRoute(routes, route)}
+                onRename={() => setRenaming(route)}
                 onRemove={() => void confirmRemove(route)}
                 pairingRouteId={pairingRouteId}
                 onPairDirectly={
@@ -170,6 +174,17 @@ ${{ address }}`,
           <T>Add route</T>
         </Button>
       </div>
+      <RenameRouteDialog
+        route={renaming}
+        onClose={() => setRenaming(null)}
+        onRename={(route, name) =>
+          void renameRoute({
+            environmentId: environment.environmentId,
+            routeId: connectionRouteId(route.target),
+            name,
+          })
+        }
+      />
     </div>
   );
 }
@@ -180,6 +195,7 @@ function SortableRouteRow({
   inUse,
   refused,
   removable,
+  onRename,
   onRemove,
   pairingRouteId,
   onPairDirectly,
@@ -189,6 +205,7 @@ function SortableRouteRow({
   readonly inUse: boolean;
   readonly refused: boolean;
   readonly removable: boolean;
+  readonly onRename: () => void;
   readonly onRemove: () => void;
   readonly pairingRouteId: string | null;
   readonly onPairDirectly: (() => void) | null;
@@ -276,6 +293,20 @@ function SortableRouteRow({
           {pairingRouteId === id ? <T>Pairing…</T> : <T>Pair directly</T>}
         </SharedTooltipTrigger>
       ) : null}
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label={gt`Rename ${{ route: label }} route`}
+            onClick={onRename}
+          />
+        }
+        label={<T>Rename route</T>}
+      >
+        <PencilIcon className="size-3" />
+      </SharedTooltipTrigger>
       <button
         type="button"
         ref={setActivatorNodeRef}

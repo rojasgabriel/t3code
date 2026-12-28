@@ -64,6 +64,10 @@ export class ConnectionTargetStore extends Context.Service<
       ReadonlyMap<EnvironmentId, string>,
       ConnectionPersistenceError
     >;
+    readonly listRouteNames: Effect.Effect<
+      ReadonlyMap<EnvironmentId, Readonly<Record<string, string>>>,
+      ConnectionPersistenceError
+    >;
   }
 >()("@t3tools/client-runtime/platform/persistence/ConnectionTargetStore") {}
 
@@ -101,6 +105,10 @@ export class ConnectionRegistrationStore extends Context.Service<
     readonly setLastConnectedRoute: (
       environmentId: EnvironmentId,
       routeId: string | null,
+    ) => Effect.Effect<void, ConnectionPersistenceError>;
+    readonly setRouteNames: (
+      environmentId: EnvironmentId,
+      names: Readonly<Record<string, string>>,
     ) => Effect.Effect<void, ConnectionPersistenceError>;
   }
 >()("@t3tools/client-runtime/platform/persistence/ConnectionRegistrationStore") {}

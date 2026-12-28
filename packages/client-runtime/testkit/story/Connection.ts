@@ -197,6 +197,12 @@ export const Connection = {
     );
   },
 
+  renameRoute(box: HostRef, connectionId: string, name: string): StoryStep {
+    return doStep(`name route ${connectionId} "${name}" on ${box.environmentId}`, (state) =>
+      state.registry().renameRoute(box.environmentId, connectionId, name),
+    );
+  },
+
   reverseRoutes(box: HostRef): StoryStep {
     return doStep(`reverse route order on ${box.environmentId}`, (state) =>
       Effect.gen(function* () {
@@ -558,6 +564,7 @@ export const Connection = {
       readonly profileHttpBaseUrl?: string;
       readonly unsupported?: boolean;
       readonly alternateRouteCount?: number;
+      readonly routeNames?: ReadonlyArray<string | undefined>;
       readonly hasLearnedBearerRoute?: boolean;
       readonly prRoutingPermission?: PullRequestRoutingPermission;
     },
@@ -586,6 +593,9 @@ export const Connection = {
           expect(entry.unsupportedReason !== undefined).toBe(expected.unsupported);
         if (expected.alternateRouteCount !== undefined) {
           expect(entry.alternateRoutes ?? []).toHaveLength(expected.alternateRouteCount);
+        }
+        if (expected.routeNames !== undefined) {
+          expect(connectionRoutes(entry).map((route) => route.name)).toEqual(expected.routeNames);
         }
         if (expected.hasLearnedBearerRoute !== undefined) {
           const routes = [

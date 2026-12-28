@@ -31,6 +31,8 @@ import {
   setConnectionEnabledInCatalog,
   setConnectionPinnedInCatalog,
   setLastConnectedRouteInCatalog,
+  routeNamesFromCatalog,
+  setRouteNamesInCatalog,
 } from "./storageDocument.ts";
 
 const decodeConnectionCatalogDocument = Schema.decodeUnknownEffect(ConnectionCatalogDocument);
@@ -307,6 +309,25 @@ describe("ConnectionCatalogDocument", () => {
     expect(removeConnectionFromCatalog(withPlatform, ENVIRONMENT_ID).pinnedEnvironmentIds).toEqual([
       platformId,
     ]);
+  });
+
+  it("saves route names per environment and drops them with the environment", () => {
+    const other = EnvironmentId.make("environment-2");
+    const named = setRouteNamesInCatalog(
+      setRouteNamesInCatalog(EMPTY_CONNECTION_CATALOG_DOCUMENT, ENVIRONMENT_ID, { a: "Home" }),
+      other,
+      { b: "Lab" },
+    );
+    const stored = decodeCatalogDocument(JSON.parse(JSON.stringify(named)));
+    expect(routeNamesFromCatalog(stored)).toEqual(
+      new Map([
+        [ENVIRONMENT_ID, { a: "Home" }],
+        [other, { b: "Lab" }],
+      ]),
+    );
+    const removed = removeConnectionFromCatalog(stored, ENVIRONMENT_ID);
+    expect([...routeNamesFromCatalog(removed).keys()]).toEqual([other]);
+    expect(setRouteNamesInCatalog(removed, other, {}).routeNames).toEqual([]);
   });
 
   it("switches a saved environment off and back on without touching its records", () => {

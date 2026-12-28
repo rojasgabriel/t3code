@@ -49,7 +49,16 @@ export function connectionRouteId(target: ConnectionTarget): string {
 }
 
 export function connectionRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<ConnectionRoute> {
-  return [{ target: entry.target, profile: entry.profile }, ...(entry.alternateRoutes ?? [])];
+  const routes = [
+    { target: entry.target, profile: entry.profile },
+    ...(entry.alternateRoutes ?? []),
+  ];
+  const names = entry.routeNames;
+  if (names === undefined) return routes;
+  return routes.map(({ target, profile }) => {
+    const name = names[routeNameKey({ target, profile })];
+    return name === undefined ? { target, profile } : { target, profile, name };
+  });
 }
 
 export function entryWithRoutes(
@@ -65,7 +74,14 @@ export function entryWithRoutes(
     ...base,
     target: first.target,
     profile: first.profile,
-    ...(rest.length === 0 ? {} : { alternateRoutes: rest }),
+    ...(rest.length === 0
+      ? {}
+      : {
+          // Names live in `routeNames` only, so a cleared one cannot linger on a route.
+          alternateRoutes: rest.map((route) =>
+            route.name === undefined ? route : { target: route.target, profile: route.profile },
+          ),
+        }),
   };
 }
 
@@ -249,6 +265,25 @@ export function findRouteToSameAddress(
   return key === null ? undefined : routes.find((existing) => routeAddressKey(existing) === key);
 }
 
+export const ROUTE_NAME_MAX_LENGTH = 60;
+
+/** Names follow the address, so pairing it again or finding it again keeps its name. */
+export function routeNameKey(route: ConnectionRoute): string {
+  return routeAddressKey(route) ?? connectionRouteId(route.target);
+}
+
+/** The names after one change; an empty name goes back to the default. Null when nothing changes. */
+export function withRouteName(
+  names: Readonly<Record<string, string>> | undefined,
+  key: string,
+  name: string,
+): Readonly<Record<string, string>> | null {
+  const trimmed = name.trim().slice(0, ROUTE_NAME_MAX_LENGTH).trim();
+  if ((names?.[key] ?? "") === trimmed) return null;
+  const { [key]: _previous, ...rest } = names ?? {};
+  return trimmed === "" ? rest : { ...rest, [key]: trimmed };
+}
+
 function routeAddressKey(route: ConnectionRoute): string | null {
   const profile = Option.getOrNull(route.profile);
   switch (profile?._tag) {
@@ -290,8 +325,12 @@ export function addressLabelText(
   }
 }
 
-/** @public */
+/** The route's own name, or what its kind is called. */
 export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
+  return route.name ?? defaultRouteLabelText(route, resolve);
+}
+
+export function defaultRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
   const kind = connectionRouteKind(route);
   switch (kind) {
     case "relay":

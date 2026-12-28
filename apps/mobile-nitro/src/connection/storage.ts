@@ -20,6 +20,8 @@ import {
   setConnectionEnabledInCatalog,
   setConnectionPinnedInCatalog,
   setLastConnectedRouteInCatalog,
+  routeNamesFromCatalog,
+  setRouteNamesInCatalog,
   setRoutesInCatalog,
   ThreadTriageOutboxStore,
 } from "@t3tools/client-runtime/platform";
@@ -153,6 +155,10 @@ export const layer = Layer.effectContext(
         Effect.map((document) => document.pinnedEnvironmentIds),
         Effect.mapError(targetError("list-pinned-targets")),
       ),
+      listRouteNames: catalog.read.pipe(
+        Effect.map(routeNamesFromCatalog),
+        Effect.mapError(targetError("list-targets")),
+      ),
       listLastConnectedRoutes: catalog.read.pipe(
         Effect.map(lastConnectedRoutesFromCatalog),
         Effect.mapError(targetError("list-targets")),
@@ -208,6 +214,12 @@ export const layer = Layer.effectContext(
           catalog
             .update((document) => setConnectionPinnedInCatalog(document, environmentId, pinned))
             .pipe(Effect.mapError(targetError("set-connection-pinned"))),
+      ),
+      setRouteNames: Effect.fn("Persistence.ConnectionRegistrationStore.setRouteNames")(
+        (environmentId, names) =>
+          catalog
+            .update((document) => setRouteNamesInCatalog(document, environmentId, names))
+            .pipe(Effect.mapError(targetError("set-connection-routes"))),
       ),
       setLastConnectedRoute: Effect.fn(
         "Persistence.ConnectionRegistrationStore.setLastConnectedRoute",

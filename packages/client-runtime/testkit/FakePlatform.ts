@@ -59,6 +59,7 @@ export interface InMemoryStorage {
   readonly removedEnvs: Set<EnvironmentId>;
   readonly pinnedEnvs: Set<EnvironmentId>;
   readonly lastConnectedRoutes: Map<EnvironmentId, string>;
+  readonly routeNames: Map<EnvironmentId, Readonly<Record<string, string>>>;
   readonly awaitLastConnectedRoute: (
     environmentId: EnvironmentId,
     expectedRouteId: string | undefined,
@@ -138,6 +139,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
   const removedEnvs = new Set<EnvironmentId>();
   const pinnedEnvs = new Set<EnvironmentId>();
   const lastConnectedRoutes = new Map<EnvironmentId, string>();
+  const routeNames = new Map<EnvironmentId, Readonly<Record<string, string>>>();
   const lastConnectedRouteWaiters = new Set<() => void>();
   const notifyLastConnectedRouteWaiters = () => {
     for (const notify of lastConnectedRouteWaiters) notify();
@@ -187,6 +189,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
     removedEnvs,
     pinnedEnvs,
     lastConnectedRoutes,
+    routeNames,
     awaitLastConnectedRoute,
     profiles,
     credentials,
@@ -213,6 +216,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
           listDisabled: Effect.sync(() => Array.from(disabledEnvs)),
           listRemoved: Effect.sync(() => Array.from(removedEnvs)),
           listPinned: Effect.sync(() => Array.from(pinnedEnvs)),
+          listRouteNames: Effect.sync(() => new Map(routeNames)),
           listLastConnectedRoutes: Effect.sync(
             () => new Map<EnvironmentId, string>(lastConnectedRoutes),
           ),
@@ -308,6 +312,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
             disabledEnvs.delete(environmentId);
             dpopTokens.delete(environmentId);
             lastConnectedRoutes.delete(environmentId);
+            routeNames.delete(environmentId);
             removedEnvs.add(environmentId);
             if (options?.preservePin !== true) {
               pinnedEnvs.delete(environmentId);
@@ -325,6 +330,10 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
             Effect.sync(() => {
               if (pinned) pinnedEnvs.add(environmentId);
               else pinnedEnvs.delete(environmentId);
+            }),
+          setRouteNames: (environmentId, names) =>
+            Effect.sync(() => {
+              routeNames.set(environmentId, names);
             }),
           setLastConnectedRoute: (environmentId, routeId) =>
             Effect.sync(() => {

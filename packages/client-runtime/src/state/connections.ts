@@ -220,6 +220,21 @@ export function createEnvironmentCatalogAtoms<R, E>(
         Effect.flatMap((registry) => registry.reorderRoutes(input.environmentId, input.routeIds)),
       ),
   });
+  const renameRoute = createRuntimeCommand(runtime, {
+    label: "environment-catalog:rename-route",
+    scheduler: commandScheduler,
+    concurrency: serial,
+    execute: (input: {
+      readonly environmentId: EnvironmentIdType;
+      readonly routeId: string;
+      readonly name: string;
+    }) =>
+      EnvironmentRegistry.EnvironmentRegistry.pipe(
+        Effect.flatMap((registry) =>
+          registry.renameRoute(input.environmentId, input.routeId, input.name),
+        ),
+      ),
+  });
   const retryNow = createRuntimeCommand(runtime, {
     label: "environment-catalog:retry-now",
     scheduler: commandScheduler,
@@ -244,6 +259,7 @@ export function createEnvironmentCatalogAtoms<R, E>(
     remove,
     removeRoute,
     reorderRoutes,
+    renameRoute,
     removeRelayEnvironments,
     retryNow,
     checkHttpOrigin,

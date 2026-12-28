@@ -9,6 +9,8 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 
+const commands = vi.hoisted(() => vi.fn());
+
 vi.mock(import("~/state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
   usePreparedConnection: (() => Option.none()) as never,
@@ -16,9 +18,13 @@ vi.mock(import("~/state/session"), async (importOriginal) => ({
 
 vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useAtomCommand: (() => async () => ({ _tag: "Success" })) as never,
+  useAtomCommand: ((_command: unknown, label: string) => async (input: unknown) => {
+    commands(label, input);
+    return { _tag: "Success" };
+  }) as never,
 }));
 
+import "../../index.css";
 import { render } from "../../../test/render";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { EnvironmentRoutesList } from "./EnvironmentRoutesList";
@@ -85,4 +91,20 @@ it("does not offer to remove the only route a found-automatically route depends 
   await expect.element(screen.getByText(/found automatically/)).toBeVisible();
 
   expect(screen.getByRole("button", { name: "Remove LAN route" }).elements()).toHaveLength(0);
+});
+
+it("shows a route's name and renames it", async () => {
+  await using screen = await render(routesList([LAN]));
+  await screen.getByRole("button", { name: "Rename LAN route" }).click();
+  const input = screen.getByRole("textbox", { name: "Name" });
+  await expect.element(input).toHaveAttribute("placeholder", "LAN");
+  await input.fill("Home Wi-Fi");
+  await screen.getByRole("button", { name: "Save" }).click();
+
+  expect(commands).toHaveBeenCalledWith("Rename route", {
+    environmentId: ENVIRONMENT_ID,
+    routeId: "lan",
+    name: "Home Wi-Fi",
+  });
+  await expect.element(input).not.toBeInTheDocument();
 });

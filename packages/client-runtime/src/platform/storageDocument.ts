@@ -24,6 +24,11 @@ export const StoredLastConnectedRoute = Schema.Struct({
 });
 export type StoredLastConnectedRoute = typeof StoredLastConnectedRoute.Type;
 
+const StoredRouteNames = Schema.Struct({
+  environmentId: EnvironmentId,
+  names: Schema.Record(Schema.String, Schema.String),
+});
+
 export const ConnectionCatalogDocument = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   targets: Schema.Array(PersistedConnectionTarget),
@@ -42,6 +47,7 @@ export const ConnectionCatalogDocument = Schema.Struct({
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
   lastConnectedRoutes: Schema.optionalKey(Schema.Array(StoredLastConnectedRoute)),
+  routeNames: Schema.optionalKey(Schema.Array(StoredRouteNames)),
 });
 export type ConnectionCatalogDocument = typeof ConnectionCatalogDocument.Type;
 
@@ -214,6 +220,15 @@ export function removeConnectionFromCatalog(
             (permission) => permission.environmentId !== environmentId,
           ),
         }),
+    ...(next.routeNames === undefined
+      ? {}
+      : {
+          routeNames: removeCatalogValue(
+            next.routeNames,
+            (value) => value.environmentId,
+            environmentId,
+          ),
+        }),
   };
 }
 
@@ -258,6 +273,28 @@ export function setConnectionPinnedInCatalog(
   return {
     ...document,
     pinnedEnvironmentIds: pinned ? [...without, environmentId] : without,
+  };
+}
+
+export function routeNamesFromCatalog(
+  document: ConnectionCatalogDocument,
+): ReadonlyMap<EnvironmentId, Readonly<Record<string, string>>> {
+  return new Map((document.routeNames ?? []).map((entry) => [entry.environmentId, entry.names]));
+}
+
+export function setRouteNamesInCatalog(
+  document: ConnectionCatalogDocument,
+  environmentId: EnvironmentId,
+  names: Readonly<Record<string, string>>,
+): ConnectionCatalogDocument {
+  const others = removeCatalogValue(
+    document.routeNames ?? [],
+    (value) => value.environmentId,
+    environmentId,
+  );
+  return {
+    ...document,
+    routeNames: Object.keys(names).length === 0 ? others : [...others, { environmentId, names }],
   };
 }
 

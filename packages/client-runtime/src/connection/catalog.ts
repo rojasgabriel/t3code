@@ -52,6 +52,8 @@ export type ConnectionProfile = typeof ConnectionProfile.Type;
 export interface ConnectionRoute {
   readonly target: ConnectionTarget;
   readonly profile: Option.Option<ConnectionProfile>;
+  /** The name given to this route's address on this device. */
+  readonly name?: string;
 }
 
 export interface ConnectionCatalogEntry {
@@ -60,6 +62,11 @@ export interface ConnectionCatalogEntry {
   readonly alternateRoutes?: ReadonlyArray<ConnectionRoute>;
   readonly enabled: boolean;
   readonly pinned?: boolean;
+  /**
+   * Route names by `routeNameKey`. Kept apart from the routes, so a found route that goes away
+   * with its network has its name when it is found again.
+   */
+  readonly routeNames?: Readonly<Record<string, string>>;
   readonly unsupportedReason?: string;
   readonly serverUpdateRequired?: boolean;
 }
